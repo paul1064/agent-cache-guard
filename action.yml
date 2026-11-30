@@ -1,0 +1,62 @@
+name: "Agent Cache & Security Guard"
+description: "Zero-proxy LLM FinOps prompt-cache linter, .claude/settings.json least-privilege allowlist auditor, sandbox hygiene probe, and ZIP/context leak gate."
+author: "paul1064"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  target-dir:
+    description: "Directory to audit for rule volatility, sandbox hygiene, allowlist safety, and context leaks."
+    required: false
+    default: "."
+  request-file:
+    description: "Optional Messages API JSON payload file to lint for prompt-cache breakpoints and TTL order."
+    required: false
+    default: ""
+  usage-file:
+    description: "Optional JSONL usage log file to compute cache hit rate and cost factor."
+    required: false
+    default: ""
+  model:
+    description: "Model ID used when evaluating usage-file (e.g. claude-sonnet-5-5, claude-opus-5-5)."
+    required: false
+    default: "claude-sonnet-5-5"
+  min-hit-rate:
+    description: "Minimum required cache hit rate (0.0 to 1.0) when usage-file is provided."
+    required: false
+    default: "0.5"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js 22
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Run Workspace FinOps & Security Scorecard
+      shell: bash
+      env:
+        INPUT_TARGET_DIR: ${{ inputs.target-dir }}
+      run: |
+        node "${{ github.action_path }}/bin/agent-cache-guard.mjs" audit-all "$INPUT_TARGET_DIR"
+
+    - name: Lint Request Payload (Optional)
+      if: ${{ inputs.request-file != '' }}
+      shell: bash
+      env:
+        INPUT_REQ: ${{ inputs.request-file }}
+        INPUT_MODEL: ${{ inputs.model }}
+      run: |
+        node "${{ github.action_path }}/bin/agent-cache-guard.mjs" cache request "$INPUT_REQ" --model "$INPUT_MODEL"
+
+    - name: Verify Usage Cache Hit Rate (Optional)
+      if: ${{ inputs.usage-file != '' }}
+      shell: bash
+      env:
+        INPUT_USAGE: ${{ inputs.usage-file }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_MIN_HIT: ${{ inputs.min-hit-rate }}
+      run: |
+        node "${{ github.action_path }}/bin/agent-cache-guard.mjs" cache usage "$INPUT_USAGE" --model "$INPUT_MODEL" --min-hit "$INPUT_MIN_HIT"

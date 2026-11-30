@@ -1,0 +1,11 @@
+node_modules/
+coverage/
+*.tmp
+*.ck.tmp
+.check.patch
+.env
+.env.*
+!.env.example
+*.local.*
+.DS_Store
+Thumbs.db

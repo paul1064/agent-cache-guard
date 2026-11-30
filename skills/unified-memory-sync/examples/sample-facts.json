@@ -1,0 +1,13 @@
+[
+  {
+    "key": "deployment_target",
+    "statement": "Staging runs on us-east-1 ECS cluster",
+    "date": "2026-09-12"
+  },
+  {
+    "key": "deployment_target",
+    "statement": "Production and staging migrated to Cloudflare Workers with strict 1h prompt-cache breakpoints",
+    "date": "2026-11-18",
+    "directFromUser": true
+  }
+]

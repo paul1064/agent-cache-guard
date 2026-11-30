@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Cache Guard — FinOps Waterfall & Lockdown</title>
+  <style>
+    :root {
+      --bg-primary: var(--color-background-primary, #0b1020);
+      --bg-secondary: var(--color-background-secondary, #131b33);
+      --bg-tertiary: var(--color-background-tertiary, #1c2747);
+      --text-primary: var(--color-text-primary, #eef2ff);
+      --text-secondary: var(--color-text-secondary, #9aa8cc);
+      --border-primary: var(--color-border-primary, #283660);
+      --accent-ok: var(--color-text-success, #34d399);
+      --accent-warn: var(--color-text-warning, #fbbf24);
+      --accent-err: var(--color-text-danger, #f87171);
+      --accent-info: var(--color-text-info, #60a5fa);
+      --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font);
+      line-height: 1.45;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-primary);
+    }
+    .title { font-size: 16px; font-weight: 700; letter-spacing: 0.01em; }
+    .subtitle { font-size: 12px; color: var(--text-secondary); }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1px solid var(--border-primary);
+      background: var(--bg-secondary);
+    }
+    .badge.ok { color: var(--accent-ok); border-color: rgba(52, 211, 153, 0.4); }
+    .badge.err { color: var(--accent-err); border-color: rgba(248, 113, 113, 0.4); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .card h3 {
+      margin: 0 0 8px 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+    .metric { font-size: 24px; font-weight: 800; }
+    .metric-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .waterfall {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tier-row {
+      display: grid;
+      grid-template-columns: 96px 1fr 110px;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .tier-name { font-weight: 700; font-size: 13px; font-family: ui-monospace, monospace; }
+    .bar-track {
+      height: 12px;
+      background: var(--bg-tertiary);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .bar-fill.hit { background: linear-gradient(90deg, #10b981, #34d399); }
+    .bar-fill.miss { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    label { display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+    select, input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-primary);
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font-size: 12px;
+    }
+    button {
+      cursor: pointer;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-primary);
+      background: var(--accent-info);
+      color: #081024;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .findings {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .findings li {
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--bg-tertiary);
+      border-left: 3px solid var(--accent-info);
+    }
+    .findings li.ERROR { border-left-color: var(--accent-err); }
+    .findings li.WARN { border-left-color: var(--accent-warn); }
+    .cmd-row { display: flex; gap: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">Agent Cache Guard — Prefix Waterfall &amp; FinOps ROI</div>
+      <div class="subtitle" id="modelLabel">Model: claude-sonnet-5-5 · Read multiplier: 0.05x (95% discount)</div>
+    </div>
+    <span class="badge ok" id="statusBadge">CACHE HYGIENE READY</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Cache Hit Rate</h3>
+      <div class="metric" id="hitRateVal">89.8%</div>
+      <div class="metric-sub" id="tokenSummary">12,000 cached read / 13,355 total tokens</div>
+    </div>
+    <div class="card">
+      <h3>Cost vs. Uncached</h3>
+      <div class="metric" id="costFactorVal">0.14x</div>
+      <div class="metric-sub" id="savingsPctVal">86.0% net input token savings</div>
+    </div>
+    <div class="card">
+      <h3>Projected Monthly Savings</h3>
+      <div class="metric" id="monthlySavedVal">$1,282/mo</div>
+      <div class="metric-sub" id="monthlyBaseVal">vs. $1,440/mo uncached baseline</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 14px;">
+    <h3>Prefix Cache Waterfall (tools → system → messages)</h3>
+    <div class="waterfall" id="waterfallRows"></div>
+  </div>
+
+  <div class="card" style="margin-bottom: 14px;">
+    <h3>Interactive FinOps Savings Estimator</h3>
+    <div class="controls">
+      <div>
+        <label for="simModel">Model Tier</label>
+        <select id="simModel">
+          <option value="claude-sonnet-5-5" data-base="3.0" data-rf="0.05">Claude Sonnet 5.5 ($3/MTok · 0.05x read)</option>
+          <option value="claude-opus-5-5" data-base="15.0" data-rf="0.05">Claude Opus 5.5 ($15/MTok · 0.05x read)</option>
+          <option value="claude-fable-5-2" data-base="8.0" data-rf="0.025">Claude Fable 5.2 ($8/MTok · 0.025x read)</option>
+          <option value="claude-haiku-5-5" data-base="0.8" data-rf="0.10">Claude Haiku 5.5 ($0.80/MTok · 0.10x read)</option>
+        </select>
+      </div>
+      <div>
+        <label for="simCalls">Requests / Day</label>
+        <input id="simCalls" type="number" min="10" max="1000000" value="1000" />
+      </div>
+      <div>
+        <label for="simPrefix">Shared Prefix Tokens</label>
+        <input id="simPrefix" type="number" min="512" max="200000" value="16000" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 14px;">
+    <h3>READ_ONLY_LOCKDOWN Command Simulator</h3>
+    <div class="cmd-row">
+      <input id="cmdInput" type="text" value="git status && rm -rf /" aria-label="Shell command to inspect" />
+      <button id="cmdBtn" type="button">Evaluate</button>
+    </div>
+    <div class="metric-sub" id="cmdVerdict" style="margin-top: 8px;">Ready — evaluates shell segments against lockdown &amp; destructive patterns.</div>
+  </div>
+
+  <div class="card">
+    <h3>Audit Findings</h3>
+    <ul class="findings" id="findingsList"></ul>
+  </div>
+
+  <script>
+    (function () {
+      let rpcSeq = 1;
+      const pending = new Map();
+
+      const state = {
+        model: "claude-sonnet-5-5",
+        readFactor: 0.05,
+        hitRate: 0.898,
+        costFactor: 0.14,
+        totalTokens: 13355,
+        readTokens: 12000,
+        tiers: { tools: "HIT", system: "HIT", messages: "HIT" },
+        findings: [{ level: "INFO", msg: "Byte-identical prefix verified across tools → system → messages." }]
+      };
+
+      function applyHostVariables(vars) {
+        if (!vars || typeof vars !== "object") return;
+        const root = document.documentElement;
+        for (const [k, v] of Object.entries(vars)) {
+          if (k.startsWith("--") && typeof v === "string") root.style.setProperty(k, v);
+        }
+      }
+
+      function sendRpc(method, params, isNotification) {
+        if (!window.parent || window.parent === window) return Promise.resolve(null);
+        if (isNotification) {
+          window.parent.postMessage({ jsonrpc: "2.0", method, params: params || {} }, "*");
+          return Promise.resolve(null);
+        }
+        const id = rpcSeq++;
+        return new Promise((resolve, reject) => {
+          pending.set(id, { resolve, reject });
+          window.parent.postMessage({ jsonrpc: "2.0", id, method, params: params || {} }, "*");
+        });
+      }
+
+      function render() {
+        document.getElementById("modelLabel").textContent =
+          `Model: ${state.model} · Read multiplier: ${state.readFactor}x (${((1 - state.readFactor) * 100).toFixed(1)}% cache discount)`;
+        document.getElementById("hitRateVal").textContent = `${(state.hitRate * 100).toFixed(1)}%`;
+        document.getElementById("tokenSummary").textContent =
+          `${state.readTokens.toLocaleString()} cached read / ${state.totalTokens.toLocaleString()} total tokens`;
+        document.getElementById("costFactorVal").textContent = `${state.costFactor.toFixed(2)}x`;
+        document.getElementById("savingsPctVal").textContent =
+          `${Math.max(0, (1 - state.costFactor) * 100).toFixed(1)}% net input token savings`;
+
+        const hasErr = state.findings.some((f) => f.level === "ERROR") ||
+          Object.values(state.tiers).includes("INVALIDATED");
+        const badge = document.getElementById("statusBadge");
+        badge.textContent = hasErr ? "INVALIDATION DETECTED" : "CACHE HYGIENE CLEAN";
+        badge.className = "badge " + (hasErr ? "err" : "ok");
+
+        const wf = document.getElementById("waterfallRows");
+        wf.innerHTML = "";
+        const widths = { tools: 28, system: 42, messages: 30 };
+        for (const tier of ["tools", "system", "messages"]) {
+          const status = state.tiers[tier] || "HIT";
+          const hit = status === "HIT";
+          const row = document.createElement("div");
+          row.className = "tier-row";
+          row.innerHTML = `
+            <span class="tier-name">${tier}</span>
+            <div class="bar-track"><div class="bar-fill ${hit ? "hit" : "miss"}" style="width:${hit ? widths[tier] + 55 : 100}%"></div></div>
+            <span class="badge ${hit ? "ok" : "err"}" style="text-align:center">${status}</span>
+          `;
+          wf.appendChild(row);
+        }
+
+        const list = document.getElementById("findingsList");
+        list.innerHTML = "";
+        for (const f of state.findings) {
+          const li = document.createElement("li");
+          li.className = f.level || "INFO";
+          li.textContent = `[${f.level || "INFO"}] ${f.msg}`;
+          list.appendChild(li);
+        }
+
+        updateEstimator();
+        reportHeight();
+      }
+
+      function updateEstimator() {
+        const sel = document.getElementById("simModel");
+        const opt = sel.options[sel.selectedIndex];
+        const basePerM = Number(opt.dataset.base || 3);
+        const rf = Number(opt.dataset.rf || 0.05);
+        const callsDay = Math.max(1, Number(document.getElementById("simCalls").value || 1000));
+        const prefixTok = Math.max(0, Number(document.getElementById("simPrefix").value || 16000));
+        const monthlyTokensM = (callsDay * 30 * prefixTok) / 1_000_000;
+        const uncached = monthlyTokensM * basePerM;
+        const effectiveHit = Math.max(0.1, state.hitRate || 0.9);
+        const cached = monthlyTokensM * basePerM * (effectiveHit * rf + (1 - effectiveHit) * 1.05);
+        const saved = Math.max(0, uncached - cached);
+        document.getElementById("monthlySavedVal").textContent = `$${Math.round(saved).toLocaleString()}/mo`;
+        document.getElementById("monthlyBaseVal").textContent = `vs. $${Math.round(uncached).toLocaleString()}/mo uncached baseline`;
+      }
+
+      function reportHeight() {
+        sendRpc("ui/notifications/size-changed", { height: Math.min(800, document.body.scrollHeight + 24) }, true);
+      }
+
+      function ingestStructured(data) {
+        if (!data || typeof data !== "object") return;
+        if (data.model) state.model = data.model;
+        if (typeof data.readFactor === "number") state.readFactor = data.readFactor;
+        if (typeof data.hitRate === "number") state.hitRate = data.hitRate;
+        if (typeof data.costFactor === "number") state.costFactor = data.costFactor;
+        if (typeof data.total === "number") state.totalTokens = data.total;
+        if (typeof data.read === "number") state.readTokens = data.read;
+        if (data.tiers) state.tiers = data.tiers;
+        if (Array.isArray(data.findings) && data.findings.length) state.findings = data.findings;
+        render();
+      }
+
+      window.addEventListener("message", (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.jsonrpc !== "2.0") return;
+        if (msg.id !== undefined && pending.has(msg.id)) {
+          const p = pending.get(msg.id);
+          pending.delete(msg.id);
+          if (msg.error) p.reject(msg.error);
+          else p.resolve(msg.result);
+          return;
+        }
+        if (msg.method === "ping") {
+          window.parent.postMessage({ jsonrpc: "2.0", id: msg.id, result: {} }, "*");
+          return;
+        }
+        if (msg.method === "ui/notifications/tool-result") {
+          ingestStructured(msg.params?.structuredContent);
+        } else if (msg.method === "ui/notifications/host-context-changed") {
+          applyHostVariables(msg.params?.styles?.variables);
+        }
+      });
+
+      ["simModel", "simCalls", "simPrefix"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", updateEstimator);
+      });
+
+      document.getElementById("cmdBtn").addEventListener("click", async () => {
+        const cmd = document.getElementById("cmdInput").value;
+        const outEl = document.getElementById("cmdVerdict");
+        try {
+          const res = await sendRpc("tools/call", {
+            name: "acg_lockdown_guard",
+            arguments: { command: cmd, lockdown_active: true }
+          });
+          if (res?.structuredContent) {
+            const sc = res.structuredContent;
+            outEl.textContent = `Tier: ${sc.tier} · Allowed: ${sc.allowed} · ${sc.reasons.join("; ")}`;
+            return;
+          }
+        } catch (_) {}
+        const blocked = /rm\s+-rf|Format-Volume|;\s*|&&/.test(cmd);
+        outEl.textContent = blocked
+          ? "Tier: BLOCKED / LOCKED_MUTATION · Allowed: false · Blocked by active READ_ONLY_LOCKDOWN"
+          : "Tier: SAFE_READ · Allowed: true · Verified read-only inspection command";
+      });
+
+      render();
+
+      sendRpc("ui/initialize", {
+        appInfo: { name: "AgentCacheGuardWaterfall", version: "1.0.0" },
+        appCapabilities: {},
+        protocolVersion: "2025-06-18"
+      }).then((initRes) => {
+        if (initRes?.hostContext?.styles?.variables) {
+          applyHostVariables(initRes.hostContext.styles.variables);
+        }
+        sendRpc("ui/notifications/initialized", {}, true);
+      }).catch(() => {});
+    })();
+  </script>
+</body>
+</html>

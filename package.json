@@ -1,0 +1,48 @@
+{
+  "name": "agent-cache-guard",
+  "version": "1.0.0",
+  "description": "Zero-proxy LLM FinOps prompt-cache linter, session-distilled least-privilege allowlist generator, SHA-256 lockdown audit chain, context/ZIP leak scanner, and MCP App.",
+  "type": "module",
+  "license": "MIT",
+  "author": "paul1064 <paul1064@users.noreply.github.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/paul1064/agent-cache-guard.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "agent-cache-guard": "./bin/agent-cache-guard.mjs",
+    "agent-cache-guard-mcp": "./src/mcp-server.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./mcp": "./src/mcp-server.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    "action.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "audit": "node ./bin/agent-cache-guard.mjs audit-all .",
+    "mcp": "node ./src/mcp-server.mjs"
+  },
+  "keywords": [
+    "agent-skills",
+    "prompt-caching",
+    "llm-finops",
+    "claude-code",
+    "antigravity",
+    "mcp",
+    "mcp-apps",
+    "security",
+    "least-privilege",
+    "prompt-injection"
+  ]
+}
