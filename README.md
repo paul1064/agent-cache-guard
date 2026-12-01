@@ -104,7 +104,7 @@ Need production org policy packs, multi-agent workflow playbooks, or a hands-on 
 | **FinOps Pro Pack** | Multi-repo GitHub Action PR comment scorecards, Bedrock/Vertex org policy templates, 1h-vs-5m TTL calculators & strict MCP allowlist presets. | **€39** | [Get FinOps Pro →](https://nobis23.gumroad.com) |
 | **1:1 B2B FinOps & Security Audit** | Hands-on prefix-cache architecture refactor (80–95% cached input target), least-privilege MCP lockdown, and cryptographic SHA-256 audit ledger integration. | **€990** | [Book B2B Audit →](https://nobis23.gumroad.com) |
 
-Storefront & bundle catalog: **[https://nobis23.gumroad.com](https://nobis23.gumroad.com)**
+Storefront & bundle catalog: **[https://nobis23.gumroad.com](https://nobis23.gumroad.com)** · Main Hub & 15 Kitchen Books: **[https://nobis23-werkstatt.netlify.app/](https://nobis23-werkstatt.netlify.app/)** ([`#buecher`](https://nobis23-werkstatt.netlify.app/#buecher) · [`#forge`](https://nobis23-werkstatt.netlify.app/#forge)) · Live Interactive Hub: **[THE WONDER ENGINE](https://wonder-engine.paul-live.workers.dev/)**
 
 ---
 
