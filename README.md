@@ -1,3 +1,5 @@
+<p align="center"><img src="./assets/hero.jpg" alt="agent-cache-guard Hero" width="100%" /></p>
+
 # agent-cache-guard
 
 **Zero-proxy LLM FinOps prompt-cache linter, session-distilled least-privilege allowlist generator, SHA-256 `READ_ONLY_LOCKDOWN` audit chain, context/ZIP leak scanner, and interactive MCP App.**
